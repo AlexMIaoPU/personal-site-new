@@ -1,0 +1,64 @@
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
+@import '@fontsource/josefin-sans/latin-400.css';
+
+/*
+  Fallbacks show while the web fonts load, or if they can't. Each one below is a font already on the
+  visitor's device, resized to take up the same space as the web font so the layout doesn't jump.
+
+  size-adjust = web font's average letter width / device font's
+  ascent, descent = web font's own values / size-adjust
+*/
+:root {
+  --font-body: 'IBM Plex Mono', 'Plex fallback Consolas', 'Plex fallback Menlo', 'Plex fallback Courier New',
+    ui-monospace, monospace;
+  --font-heading: 'Josefin Sans', 'Josefin fallback Century Gothic', 'Josefin fallback Arial', system-ui, sans-serif;
+}
+
+/* Windows */
+@font-face {
+  font-family: 'Plex fallback Consolas';
+  src: local('Consolas');
+  size-adjust: 109.13%;
+  ascent-override: 93.92%;
+  descent-override: 25.2%;
+  line-gap-override: 0%;
+}
+
+/* Mac */
+@font-face {
+  font-family: 'Plex fallback Menlo';
+  src: local('Menlo Regular'), local('Menlo-Regular');
+  size-adjust: 99.66%;
+  ascent-override: 102.85%;
+  descent-override: 27.59%;
+  line-gap-override: 0%;
+}
+
+/* Most other devices */
+@font-face {
+  font-family: 'Plex fallback Courier New';
+  src: local('Courier New'), local('CourierNewPSMT'), local('Liberation Mono');
+  size-adjust: 99.98%;
+  ascent-override: 102.52%;
+  descent-override: 27.5%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Josefin fallback Century Gothic';
+  src: local('Century Gothic'), local('CenturyGothic');
+  size-adjust: 92.8%;
+  ascent-override: 80.82%;
+  descent-override: 26.94%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Josefin fallback Arial';
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 101.46%;
+  ascent-override: 73.92%;
+  descent-override: 24.64%;
+  line-gap-override: 0%;
+}

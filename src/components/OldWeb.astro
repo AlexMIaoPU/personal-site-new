@@ -1,0 +1,39 @@
+---
+import FramedWindow from './FramedWindow.astro';
+---
+
+<section id="old-web" aria-labelledby="old-web-title">
+  <h2 id="old-web-title">The old web</h2>
+  <FramedWindow id="old-web" buttonLabel="Show another site" linkLabel="Open in the Wayback Machine" />
+  <p class="source">
+    Saved copies from the <a href="https://web.archive.org/">Internet Archive's Wayback Machine</a>. Each site belongs to
+    its original owner.
+  </p>
+  <noscript><p>This section needs JavaScript.</p></noscript>
+</section>
+
+<script>
+  import { oldSites, type OldSite } from '../data/oldSites';
+  import { showRandom, type View } from '../lib/framedWindow';
+
+  function toView({ address, saved }: OldSite): View {
+    const [year, month, day] = [saved.slice(0, 4), saved.slice(4, 6), saved.slice(6, 8)];
+    const date = new Date(`${year}-${month}-${day}`).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    });
+    const name = address.replace(/^www\./, '');
+
+    return {
+      year,
+      text: `${name} as it looked on ${date}.`,
+      title: name,
+      link: `https://web.archive.org/web/${saved}/http://${address}/`,
+      // "if_" leaves out the Wayback Machine's own toolbar.
+      frame: `https://web.archive.org/web/${saved}if_/http://${address}/`,
+    };
+  }
+
+  showRandom('old-web', oldSites, toView);
+</script>

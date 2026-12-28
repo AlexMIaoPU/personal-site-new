@@ -1,0 +1,40 @@
+---
+import { profile } from '../data/site';
+---
+
+<section id="info" aria-labelledby="info-title">
+  <h1 id="info-title">{profile.name}</h1>
+  <p class="role">{profile.role}, {profile.location}</p>
+  <p class="bio">{profile.bio}</p>
+  <ul>
+    {profile.links.map(({ label, href }) => <li><a href={href}>{label}</a></li>)}
+  </ul>
+</section>
+
+<style>
+  section {
+    padding-block: 8rem 7rem;
+  }
+
+  h1 {
+    font-size: clamp(3.25rem, 12vw, 6rem);
+  }
+
+  .role {
+    margin-top: 0.75rem;
+    color: var(--muted);
+  }
+
+  .bio {
+    max-width: 34rem;
+    margin-top: 2rem;
+    font-size: 1.125rem;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin-top: 2rem;
+  }
+</style>

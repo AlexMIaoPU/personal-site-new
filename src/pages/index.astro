@@ -1,0 +1,74 @@
+---
+import bodyFont from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2?url';
+import headingFont from '@fontsource/josefin-sans/files/josefin-sans-latin-400-normal.woff2?url';
+import '../styles/fonts.css';
+import '../styles/global.css';
+import BasicInfo from '../components/BasicInfo.astro';
+import Projects from '../components/Projects.astro';
+import TodayInHistory from '../components/TodayInHistory.astro';
+import OldWeb from '../components/OldWeb.astro';
+import { profile } from '../data/site';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preload" href={bodyFont} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={headingFont} as="font" type="font/woff2" crossorigin />
+    <meta name="description" content={profile.bio} />
+    <meta name="theme-color" content="#1a1c23" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{profile.name}</title>
+  </head>
+  <body>
+    <header>
+      <nav class="wrap" aria-label="Sections">
+        <a href="#info">Info</a>
+        <a href="#projects">Projects</a>
+        <a href="#today">Today in history</a>
+        <a href="#old-web">Old web</a>
+      </nav>
+    </header>
+    <main class="wrap">
+      <BasicInfo />
+      <Projects />
+      <TodayInHistory />
+      <OldWeb />
+    </main>
+  </body>
+</html>
+
+<style>
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+
+  nav {
+    display: flex;
+    gap: 1.5rem;
+    padding-block: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  @media (max-width: 28rem) {
+    nav {
+      gap: 1rem;
+      font-size: 0.75rem;
+    }
+  }
+
+  nav a {
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  nav a:hover {
+    color: var(--accent);
+  }
+</style>
