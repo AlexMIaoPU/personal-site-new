@@ -1,0 +1,477 @@
+---
+import FramedWindow from './FramedWindow.astro';
+import HeatScale from './HeatScale.astro';
+import YearReel from './YearReel.astro';
+---
+
+<section id="guess" aria-labelledby="guess-title">
+  <h2 id="guess-title">Guess the year</h2>
+  <p id="guess-status" role="status">Loading events from Wikipedia…</p>
+
+  <div id="guess-play" hidden>
+    <p class="prompt">This happened on <span id="guess-date"></span>. Which year was it?</p>
+    <div class="hint" id="guess-hint"></div>
+
+    <div class="board">
+      <div class="guess">
+        <form id="guess-form">
+          <div role="group" aria-label="Your guess">
+            <div class="reels" id="guess-reels">
+              <YearReel id="guess-century" label="First two digits of the year" />
+              <YearReel id="guess-decade" label="Last two digits of the year" />
+            </div>
+            <div class="era" role="radiogroup" aria-label="Era">
+              <label><input type="radio" name="era" value="BC" />BC</label>
+              <label><input id="guess-ad" type="radio" name="era" value="AD" checked />AD</label>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit">Submit guess</button>
+            <button id="guess-give-up" class="quiet" type="button">Give up</button>
+          </div>
+        </form>
+
+        <div role="status">
+          <p id="guess-feedback"></p>
+          <p id="guess-attempts"></p>
+        </div>
+      </div>
+      <HeatScale id="guess-scale" />
+    </div>
+  </div>
+
+  <div id="guess-result" hidden>
+    <h3 id="guess-name"></h3>
+    <div class="hint" id="guess-answer"></div>
+    <div class="actions">
+      <button id="guess-again" type="button">Start a new round</button>
+      <button id="guess-toggle" type="button" aria-expanded="false" aria-controls="guess-others"></button>
+    </div>
+    <p id="guess-outcome" tabindex="-1"></p>
+    <ol id="guess-others" hidden></ol>
+    <FramedWindow id="guess-article" linkLabel="Open in Wikipedia" />
+  </div>
+
+  <p class="source">
+    Events and articles from <a id="guess-source" href="https://en.wikipedia.org/wiki/Wikipedia:On_this_day/Today"
+      >Wikipedia</a
+    >, available under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Images from Wikimedia
+    Commons, credited individually.
+  </p>
+  <noscript><p>This game needs JavaScript. The Wikipedia link above has today's events.</p></noscript>
+</section>
+
+<script>
+  import { getEvents, formatYear, hideYears, yearsApart, type HistoryEvent } from '../lib/onThisDay';
+  import type { CreditedImage } from '../lib/commonsImages';
+  import { clearPage, dealer, showPage, whenNear } from '../lib/framedWindow';
+  import { celebrate, shake } from '../lib/guessEffects';
+  import { HEAT } from '../lib/heat';
+  import { createReel } from '../lib/reel';
+
+  const find = <E extends HTMLElement = HTMLElement>(part: string) => document.getElementById(`guess-${part}`) as E;
+
+  // The visitor's own clock decides what "today" is.
+  const now = new Date();
+  const month = now.toLocaleDateString('en-US', { month: 'long' });
+  find('date').textContent = `${now.getDate()} ${month}`;
+  find<HTMLAnchorElement>('source').href = `https://en.wikipedia.org/wiki/${month}_${now.getDate()}`;
+
+  const LATEST_YEAR = now.getFullYear();
+  const CENTURIES = Math.floor(LATEST_YEAR / 100) + 1;
+
+  const century = createReel(find('century'), CENTURIES);
+  const decade = createReel(find('decade'), 100);
+
+  let events: HistoryEvent[] = [];
+  let nextEvent: () => HistoryEvent;
+  let event: HistoryEvent;
+  let attempts = 0;
+
+  function createElement<K extends keyof HTMLElementTagNameMap>(tag: K, text: string, className = '') {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  }
+
+  function createLink(href: string, content: string | Node): HTMLAnchorElement {
+    const link = document.createElement('a');
+    link.href = href;
+    link.append(content);
+    return link;
+  }
+
+  /** A picture with its credit. With an `answer` to hide, nothing around the picture gives the year away. */
+  function createFigure(image: CreditedImage, answer?: number): HTMLElement {
+    const hide = (text: string) => (answer === undefined ? text : hideYears(text, answer));
+    const figure = document.createElement('figure');
+    figure.style.setProperty('--ratio', String(image.width / image.height));
+
+    const picture = document.createElement('img');
+    picture.decoding = 'async';
+    picture.onerror = () => figure.remove();
+    whenNear(figure, () => {
+      picture.alt = hide(image.subject);
+      picture.src = image.src;
+    });
+
+    const caption = createElement('figcaption', `Image: ${hide(image.creator)}, `);
+    caption.append(image.licenceUrl ? createLink(image.licenceUrl, image.licence) : image.licence);
+
+    // The picture's own page often has the year in its name, so it's only linked once the round is over.
+    figure.append(answer === undefined ? createLink(image.page, picture) : picture, caption);
+    return figure;
+  }
+
+  const countAttempts = () => `${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}`;
+
+  /** Marks a level on the scale, or none. */
+  function markHeat(level?: number) {
+    [...find('scale').children].forEach((item, i) => {
+      if (i === level) item.setAttribute('aria-current', 'true');
+      else item.removeAttribute('aria-current');
+    });
+  }
+
+  function startRound() {
+    event = nextEvent();
+    attempts = 0;
+
+    const { year, text, image } = event;
+    find('hint').replaceChildren(createElement('p', hideYears(text, year)));
+    if (image) find('hint').append(createFigure(image, year));
+    find('feedback').textContent = '';
+    markHeat();
+    find('attempts').textContent = 'Attempts so far: 0';
+
+    clearPage('guess-article');
+    showOthers(false);
+    find('result').hidden = true;
+    find('play').hidden = false;
+    // The reels can only be moved once they're visible.
+    const start = randomYear();
+    century.set(Math.floor(start / 100));
+    decade.set(start % 100);
+    find<HTMLInputElement>('ad').checked = true;
+  }
+
+  /** Where the reels start: any year AD so far, except the answer. */
+  function randomYear(): number {
+    const year = 1 + Math.floor(Math.random() * LATEST_YEAR);
+    return year === event.year ? randomYear() : year;
+  }
+
+  async function submitGuess() {
+    const number = century.value * 100 + decade.value;
+    if (number === 0) {
+      find('feedback').textContent = 'There was no year 0. 1 BC was followed by AD 1.';
+      markHeat();
+      return;
+    }
+
+    const guess = find<HTMLInputElement>('ad').checked ? number : -number;
+    const difference = yearsApart(guess, event.year);
+    attempts++;
+    if (difference === 0) {
+      // Nothing can be pressed until the celebration is over.
+      find('play').inert = true;
+      await celebrate(find('reels'));
+      find('play').inert = false;
+      showResult(`Correct! It was ${formatYear(event.year)}. You got it in ${countAttempts()}.`);
+      return;
+    }
+
+    const level = HEAT.findIndex(({ within }) => difference <= within);
+    const { color, label, detail } = HEAT[level];
+    const strong = createElement('strong', label);
+    strong.style.color = color;
+    find('feedback').replaceChildren(strong, ` ${formatYear(guess)} ${detail}`);
+    markHeat(level);
+    shake(find('reels'), color);
+    find('attempts').textContent = `Attempts so far: ${attempts}`;
+  }
+
+  function giveUp() {
+    const tried = attempts > 0 ? ` You gave up after ${countAttempts()}.` : '';
+    showResult(`It was ${formatYear(event.year)}.${tried}`);
+  }
+
+  function showResult(outcome: string) {
+    const { text, article, image } = event;
+    find('outcome').textContent = outcome;
+    find('name').textContent = article.title;
+
+    const words = document.createElement('div');
+    words.append(createElement('p', text), createElement('p', article.summary, 'summary'));
+    find('answer').replaceChildren(words);
+    if (image) find('answer').append(createFigure(image));
+
+    find('play').hidden = true;
+    find('result').hidden = false;
+
+    const address = new URL(article.url);
+    // Wikipedia's simpler mobile layout, in dark mode.
+    address.searchParams.set('useskin', 'minerva');
+    address.searchParams.set('minervanightmode', '1');
+    showPage('guess-article', { title: article.title, link: article.url, frame: address.href });
+
+    // The button that was just pressed is gone, so move on to the result.
+    find('outcome').focus({ preventScroll: true });
+    find('title').scrollIntoView();
+  }
+
+  function createItem({ year, text, article, image }: HistoryEvent): HTMLLIElement {
+    const item = document.createElement('li');
+    const link = createLink(article.url, 'Read more');
+    link.setAttribute('aria-label', `Read more: ${text}`);
+    const body = createElement('p', `${text} `);
+    body.append(link);
+    item.append(createElement('span', formatYear(year), 'year'), body);
+    if (image) item.append(createFigure(image));
+    return item;
+  }
+
+  function showOthers(show: boolean) {
+    const others = events.filter((other) => other !== event).sort((a, b) => a.year - b.year);
+    find('others').replaceChildren(...(show ? others.map(createItem) : []));
+    find('others').hidden = !show;
+    find('toggle').hidden = others.length === 0;
+    find('toggle').textContent = show ? 'Hide all other events' : 'Show all other events';
+    find('toggle').setAttribute('aria-expanded', String(show));
+  }
+
+  find('form').addEventListener('submit', (submission) => {
+    submission.preventDefault();
+    submitGuess();
+  });
+  find('form').addEventListener('keydown', (key) => {
+    // As in any other form, Enter submits from inside a field.
+    const inReel = (key.target as HTMLElement).matches('[role="spinbutton"]');
+    if (key.key === 'Enter' && inReel) find<HTMLFormElement>('form').requestSubmit();
+  });
+  find('give-up').addEventListener('click', giveUp);
+  find('again').addEventListener('click', () => {
+    startRound();
+    find('title').scrollIntoView();
+    find('century').focus({ preventScroll: true });
+  });
+  find('toggle').addEventListener('click', () => showOthers(find('others').hasAttribute('hidden')));
+
+  async function load() {
+    try {
+      events = await getEvents(now);
+      // Leave out anything too long ago for the reels.
+      const playable = events.filter(({ year }) => Math.abs(year) < CENTURIES * 100);
+      if (playable.length === 0) throw new Error('No events returned');
+      nextEvent = dealer(playable);
+      startRound();
+      find('status').hidden = true;
+    } catch (error) {
+      console.error('Guess the year:', error);
+      find('status').textContent = "Couldn't load today's events. The Wikipedia link below has the full list.";
+    }
+  }
+
+  // The response is large, so wait until the visitor scrolls near the section.
+  whenNear(document.querySelector('#guess')!, load);
+</script>
+
+<style>
+  section {
+    min-height: 80vh;
+  }
+
+  #guess-status,
+  .prompt,
+  #guess-attempts,
+  .hint :global(.summary) {
+    color: var(--muted);
+  }
+
+  .hint {
+    display: grid;
+    grid-template-columns: 1fr 15rem;
+    align-items: start;
+    gap: 1.25rem 2rem;
+    margin-top: 1rem;
+  }
+
+  .hint :global(p:only-child),
+  .hint :global(div:only-child) {
+    grid-column: 1 / -1;
+  }
+
+  .hint > :global(p) {
+    font-size: 1.125rem;
+  }
+
+  .hint :global(.summary) {
+    margin-top: 1rem;
+  }
+
+  /* The empty first column keeps the reels in the middle, with the scale beside them. */
+  .board {
+    display: grid;
+    grid-template-columns: 1fr 18rem 1fr;
+    gap: 2rem;
+    margin-top: 2.5rem;
+  }
+
+  .guess {
+    grid-column: 2;
+    text-align: center;
+  }
+
+  .guess .actions {
+    justify-content: center;
+    margin-block: 1.5rem;
+  }
+
+  .reels,
+  .era {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  .era {
+    margin-top: 1rem;
+  }
+
+  .era label {
+    position: relative;
+    padding-block: 0.375rem;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+
+  .era label:hover,
+  .era label:has(:checked) {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  .era label:has(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+
+  /* Invisible, but still there for keyboards and screen readers. */
+  .era input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .quiet:not(:hover) {
+    border-color: var(--line);
+    color: var(--muted);
+  }
+
+  /* Tall enough for the two lines of feedback, so nothing moves when it appears. */
+  #guess-feedback {
+    min-height: 3.5rem;
+  }
+
+  #guess-feedback,
+  #guess-attempts {
+    font-size: 0.875rem;
+  }
+
+  #guess-feedback :global(strong) {
+    display: block;
+    font-size: 1.25rem;
+  }
+
+  #guess-outcome {
+    margin-top: 2rem;
+    color: var(--accent);
+    font-size: 1.125rem;
+  }
+
+  #guess-name {
+    font-size: 1.75rem;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 2rem;
+  }
+
+  ol:not([hidden]) {
+    display: grid;
+    gap: 2.5rem;
+    margin-block: 3rem;
+  }
+
+  /* The elements below are created by the script, so Astro can't scope them. */
+  ol :global(li) {
+    display: grid;
+    grid-template-columns: 4rem 1fr 11rem;
+    align-items: start;
+    gap: 0.25rem 1.5rem;
+  }
+
+  ol :global(.year) {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  section :global(figure) {
+    margin: 0.375rem 0 0;
+  }
+
+  /* As wide as the column, unless that would make a tall picture higher than 14rem. */
+  section :global(img) {
+    display: block;
+    width: min(100%, 14rem * var(--ratio));
+    aspect-ratio: var(--ratio);
+    background: var(--line);
+  }
+
+  /* Drawings are often dark lines on a see-through background. */
+  section :global(img[src*='.svg']),
+  section :global(img[src*='.png']) {
+    background: var(--text);
+  }
+
+  section :global(figcaption) {
+    margin-top: 0.5rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 48rem) {
+    .board {
+      grid-template-columns: minmax(0, 18rem);
+      justify-content: center;
+    }
+
+    .guess {
+      grid-column: 1;
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .hint,
+    ol :global(li) {
+      grid-template-columns: 1fr;
+    }
+
+    ol :global(figure) {
+      grid-row: 2;
+      max-width: 15rem;
+      margin-bottom: 0.5rem;
+    }
+  }
+</style>

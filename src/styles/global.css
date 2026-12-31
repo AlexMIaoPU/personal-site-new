@@ -76,6 +76,21 @@ a:hover {
   text-decoration-thickness: 2px;
 }
 
+button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--accent);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--accent);
+  color: var(--bg);
+}
+
 .source {
   margin-top: 2.5rem;
   color: var(--muted);

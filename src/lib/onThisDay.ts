@@ -1,17 +1,17 @@
-import { commonsFile, type CommonsImage } from './commonsImages';
+import { commonsFile, creditFirst, type Candidate, type CreditedImage } from './commonsImages';
 
 export interface Article {
   title: string;
   url: string;
   summary: string;
-  /** Only set for pictures on Wikimedia Commons. */
-  image?: CommonsImage;
 }
 
 export interface HistoryEvent {
+  /** Years BC are negative: -43 is 43 BC. There is no year 0. */
   year: number;
   text: string;
   article: Article;
+  image?: CreditedImage;
 }
 
 interface FeedPage {
@@ -28,7 +28,7 @@ interface FeedEvent {
 }
 
 const FEED = 'https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected';
-const CACHE_KEY = 'history-events';
+const CACHE_KEY = 'guess-the-year';
 
 /**
  * Wikipedia's hand-picked events for the day, from this browser's saved copy if it has one.
@@ -40,19 +40,38 @@ export async function getEvents(date: Date): Promise<HistoryEvent[]> {
   const saved = readCache(day);
   if (saved) return saved;
 
-  const events = (await fetchFeed(date)).flatMap((event) => {
-    const article = bestArticle(event);
-    // Drop notes such as "(pictured)", which refer to an image on Wikipedia's own page.
-    const text = event.text.replace(/\s*\([^()]*\b(?:pictured|depicted|shown)\b[^()]*\)/gi, '');
-    return article ? { year: event.year, text, article } : [];
-  });
+  const feed = (await fetchFeed(date)).map((event) => ({ ...event, pages: bestFirst(event) }));
+  const events: HistoryEvent[] = [];
+  const pictures: Candidate[][] = [];
+  for (const { year, text, pages } of feed) {
+    const url = pages[0]?.content_urls?.desktop?.page;
+    if (!url) continue;
+    events.push({
+      year,
+      // Drop notes such as "(pictured)", which refer to an image on Wikipedia's own page.
+      text: text
+        .replace(/\s*\([^()]*\b(?:pictured|depicted|shown)\b[^()]*\)/gi, '')
+        .replace(/\s+(?=[,.;])/g, ''),
+      article: { title: pages[0].titles?.normalized ?? 'Wikipedia article', url, summary: pages[0].extract ?? '' },
+    });
+    pictures.push(pages.flatMap(toCandidate));
+  }
+
+  try {
+    const images = await creditFirst(pictures);
+    images.forEach((image, i) => (events[i].image = image));
+  } catch (error) {
+    // Pictures can't be shown without credits. This isn't saved, so the next visit tries again.
+    console.error('Guess the year pictures:', error);
+    return events;
+  }
 
   if (events.length > 0) writeCache(day, events);
   return events;
 }
 
-/** The linked article that is most specific to the event. */
-function bestArticle({ text, pages = [] }: FeedEvent): Article | undefined {
+/** The event's linked articles, with the most specific to the event first. */
+function bestFirst({ text, pages = [] }: FeedEvent): FeedPage[] {
   // The feed uses non-breaking spaces in names, but not in article titles.
   const plain = text.replace(/\s+/g, ' ');
   // "... the town of Ortona (pictured)" says which subject Wikipedia chose to show.
@@ -62,23 +81,18 @@ function bestArticle({ text, pages = [] }: FeedEvent): Article | undefined {
 
   const rank = ({ titles }: FeedPage) => {
     const title = titles?.normalized ?? '';
-    if (title === backdrop) return 2;
+    // Titles can end with a note, as in "War in Somalia (2006–2009)".
+    if (title.replace(/ \([^()]*\)$/, '') === backdrop) return 2;
     return pictured && title.includes(pictured) ? 0 : 1;
   };
+  return pages.toSorted((a, b) => rank(a) - rank(b));
+}
 
-  const [best] = pages.toSorted((a, b) => rank(a) - rank(b));
-  const url = best?.content_urls?.desktop?.page;
-  if (!url) return undefined;
-
-  const file = best.thumbnail && commonsFile(best.thumbnail.source);
-  return {
-    title: best.titles?.normalized ?? 'Wikipedia article',
-    url,
-    summary: best.extract ?? '',
-    image: file
-      ? { file, src: best.thumbnail!.source, width: best.thumbnail!.width, height: best.thumbnail!.height }
-      : undefined,
-  };
+function toCandidate({ thumbnail, titles }: FeedPage): Candidate[] {
+  const file = thumbnail && commonsFile(thumbnail.source);
+  if (!file) return [];
+  const { source: src, width, height } = thumbnail;
+  return [{ file, src, width, height, subject: titles?.normalized ?? '' }];
 }
 
 // Storage can be blocked, full or hold bad data. In each case, carry on without it.
@@ -109,4 +123,19 @@ async function fetchFeed(date: Date): Promise<FeedEvent[]> {
 
 export function formatYear(year: number): string {
   return year < 0 ? `${-year} BC` : String(year);
+}
+
+/** How many years lie between two years, either of which can be BC. */
+export function yearsApart(a: number, b: number): number {
+  // 1 BC was followed directly by AD 1.
+  return Math.abs(a - b) - (a < 0 !== b < 0 ? 1 : 0);
+}
+
+/** Blanks out anything in `text` that looks like a year, along with the `answer` itself. */
+export function hideYears(text: string, answer: number): string {
+  return text
+    // "43 BC", "49–45 BC" and "AD 79", including the letters, which would give away the era.
+    .replace(/(?<![\d,.])(?:\bAD\s\d{1,4}|\d{1,4}(?:[–-]\d{1,4})?\s(?:BCE?|AD|CE))\b/g, '____')
+    .replace(/\b(?:1\d{3}|20\d{2})(?:[–-]\d{2,4})?(?=s?\b)/g, '____')
+    .replace(new RegExp(`(?<![\\d,.])${Math.abs(answer)}(?![\\d,.]\\d|\\d)`, 'g'), '____');
 }

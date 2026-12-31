@@ -1,0 +1,62 @@
+---
+interface Props {
+  /** The reel's id, so createReel() can set it up. */
+  id: string;
+  /** Read out by screen readers. */
+  label: string;
+}
+
+const { id, label } = Astro.props;
+---
+
+<div class="drum">
+  <div class="reel" id={id} role="spinbutton" tabindex="0" aria-label={label}></div>
+</div>
+
+<style>
+  .drum {
+    position: relative;
+    border: 1px solid var(--line);
+  }
+
+  .drum:has(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+
+  /* The lines around the selected number. */
+  .drum::after {
+    content: '';
+    position: absolute;
+    inset: 3.5rem 0;
+    border-block: 1px solid var(--accent);
+    pointer-events: none;
+  }
+
+  .reel {
+    height: 10.5rem;
+    overflow-y: scroll;
+    overscroll-behavior: contain;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+    outline: none;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    mask-image: linear-gradient(transparent, #000 35% 65%, transparent);
+  }
+
+  .reel:active {
+    cursor: grabbing;
+  }
+
+  /* The numbers are created by the script, so Astro can't scope them. */
+  .reel :global(span) {
+    display: block;
+    height: 3.5rem;
+    font-size: 2.5rem;
+    line-height: 3.5rem;
+    text-align: center;
+    scroll-snap-align: center;
+  }
+</style>

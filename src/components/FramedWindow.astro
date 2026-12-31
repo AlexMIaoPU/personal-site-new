@@ -1,55 +1,22 @@
 ---
 interface Props {
-  /** Names this window, so showRandom() can fill it. */
+  /** Names this window, so showPage() can fill it. */
   id: string;
-  buttonLabel: string;
   linkLabel: string;
 }
 
-const { id, buttonLabel, linkLabel } = Astro.props;
+const { id, linkLabel } = Astro.props;
 ---
 
-<div id={`${id}-window`} hidden>
-  <p class="intro" aria-live="polite"><span class="year" id={`${id}-year`}></span> <span id={`${id}-text`}></span></p>
-  <button id={`${id}-another`} type="button">{buttonLabel}</button>
-
-  <article>
-    <header>
-      <h3 id={`${id}-name`}></h3>
-      <a id={`${id}-link`}>{linkLabel}</a>
-    </header>
-    <div class="content" id={`${id}-content`}></div>
-  </article>
-</div>
+<article>
+  <header>
+    <h3 id={`${id}-name`}></h3>
+    <a id={`${id}-link`}>{linkLabel}</a>
+  </header>
+  <div class="content" id={`${id}-content`}></div>
+</article>
 
 <style>
-  .intro {
-    max-width: 38rem;
-    font-size: 1.125rem;
-  }
-
-  .year {
-    margin-right: 0.5rem;
-    color: var(--accent);
-    font-weight: 600;
-  }
-
-  button {
-    margin-top: 1.25rem;
-    padding: 0.5rem 1rem;
-    border: 1px solid var(--accent);
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    font-size: 0.875rem;
-    cursor: pointer;
-  }
-
-  button:hover {
-    background: var(--accent);
-    color: var(--bg);
-  }
-
   article {
     margin-top: 2rem;
     border: 1px solid var(--line);

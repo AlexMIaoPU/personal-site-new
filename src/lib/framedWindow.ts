@@ -1,51 +1,34 @@
-/** What a framed window shows for one item. */
+/** What a framed window shows. */
 export interface View {
-  year: string;
-  text: string;
   title: string;
   /** Where the link in the title bar goes. */
   link: string;
   /** The page to show in the window. */
   frame: string;
-  /** What small screens get instead of the page. Without it they only get the title bar. */
-  preview?: () => HTMLElement;
 }
 
 const SLOW_AFTER = 15_000;
 
-// A scrolling window inside a scrolling page is awkward on a phone, so small screens don't get the page.
+// A scrolling window inside a scrolling page is awkward on a phone, so small screens only get the title bar.
 const smallScreen = window.matchMedia('(max-width: 40rem)');
+const views = new Map<string, View>();
+smallScreen.addEventListener('change', () => views.forEach((view, id) => showPage(id, view)));
 
-/** Fills the FramedWindow component called `id` with a random item, and sets up its button. */
-export function showRandom<T>(id: string, items: T[], toView: (item: T) => View) {
-  const find = <E extends HTMLElement = HTMLElement>(part: string) => document.getElementById(`${id}-${part}`) as E;
-  const content = find('content');
-  const another = find<HTMLButtonElement>('another');
+/** Shows a page in the FramedWindow component called `id`. */
+export function showPage(id: string, view: View) {
+  views.set(id, view);
+  document.getElementById(`${id}-name`)!.textContent = view.title;
+  (document.getElementById(`${id}-link`) as HTMLAnchorElement).href = view.link;
 
-  // Going through a shuffled list means nothing repeats until everything has been shown.
-  const order = shuffle(items);
-  let current = 0;
+  const content = document.getElementById(`${id}-content`)!;
+  if (smallScreen.matches) content.replaceChildren();
+  else showFrame(content, view);
+}
 
-  function show() {
-    const view = toView(order[current]);
-    find('year').textContent = view.year;
-    find('text').textContent = view.text;
-    find('name').textContent = view.title;
-    find<HTMLAnchorElement>('link').href = view.link;
-
-    if (smallScreen.matches) content.replaceChildren(...(view.preview ? [view.preview()] : []));
-    else showFrame(content, view);
-  }
-
-  another.hidden = order.length === 1;
-  another.addEventListener('click', () => {
-    current = (current + 1) % order.length;
-    show();
-  });
-  smallScreen.addEventListener('change', show);
-
-  find('window').hidden = false;
-  show();
+/** Empties the window, so its page stops running. */
+export function clearPage(id: string) {
+  views.delete(id);
+  document.getElementById(`${id}-content`)!.replaceChildren();
 }
 
 function showFrame(content: HTMLElement, { title, frame: address }: View) {
@@ -86,7 +69,20 @@ export function whenNear(element: Element, action: () => void) {
   observer.observe(element);
 }
 
-/** A copy of `items` in random order. */
+/** Hands out items in random order. Nothing repeats until everything has had a turn. */
+export function dealer<T>(items: T[]): () => T {
+  let order: T[] = [];
+  let last: T | undefined;
+  return () => {
+    if (order.length === 0) {
+      order = shuffle(items);
+      // Don't start a new shuffle with the item that ended the previous one.
+      if (order.at(-1) === last) order.reverse();
+    }
+    return (last = order.pop()!);
+  };
+}
+
 function shuffle<T>(items: T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {

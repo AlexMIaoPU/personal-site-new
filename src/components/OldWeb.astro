@@ -4,7 +4,11 @@ import FramedWindow from './FramedWindow.astro';
 
 <section id="old-web" aria-labelledby="old-web-title">
   <h2 id="old-web-title">The old web</h2>
-  <FramedWindow id="old-web" buttonLabel="Show another site" linkLabel="Open in the Wayback Machine" />
+  <div id="old-web-site" hidden>
+    <p class="intro" aria-live="polite"><span id="old-web-year"></span> <span id="old-web-text"></span></p>
+    <button id="old-web-another" type="button">Show another site</button>
+    <FramedWindow id="old-web" linkLabel="Open in the Wayback Machine" />
+  </div>
   <p class="source">
     Saved copies from the <a href="https://web.archive.org/">Internet Archive's Wayback Machine</a>. Each site belongs to
     its original owner.
@@ -14,9 +18,11 @@ import FramedWindow from './FramedWindow.astro';
 
 <script>
   import { oldSites, type OldSite } from '../data/oldSites';
-  import { showRandom, type View } from '../lib/framedWindow';
+  import { dealer, showPage } from '../lib/framedWindow';
 
-  function toView({ address, saved }: OldSite): View {
+  const nextSite = dealer(oldSites);
+
+  function show({ address, saved }: OldSite) {
     const [year, month, day] = [saved.slice(0, 4), saved.slice(4, 6), saved.slice(6, 8)];
     const date = new Date(`${year}-${month}-${day}`).toLocaleDateString('en-GB', {
       day: 'numeric',
@@ -25,15 +31,31 @@ import FramedWindow from './FramedWindow.astro';
     });
     const name = address.replace(/^www\./, '');
 
-    return {
-      year,
-      text: `${name} as it looked on ${date}.`,
+    document.querySelector('#old-web-year')!.textContent = year;
+    document.querySelector('#old-web-text')!.textContent = `${name} as it looked on ${date}.`;
+    showPage('old-web', {
       title: name,
       link: `https://web.archive.org/web/${saved}/http://${address}/`,
       // "if_" leaves out the Wayback Machine's own toolbar.
       frame: `https://web.archive.org/web/${saved}if_/http://${address}/`,
-    };
+    });
   }
 
-  showRandom('old-web', oldSites, toView);
+  document.querySelector('#old-web-another')!.addEventListener('click', () => show(nextSite()));
+  document.querySelector<HTMLElement>('#old-web-site')!.hidden = false;
+  show(nextSite());
 </script>
+
+<style>
+  .intro {
+    max-width: 38rem;
+    margin-bottom: 1.25rem;
+    font-size: 1.125rem;
+  }
+
+  #old-web-year {
+    margin-right: 0.5rem;
+    color: var(--accent);
+    font-weight: 600;
+  }
+</style>

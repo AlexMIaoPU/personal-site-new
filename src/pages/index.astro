@@ -5,7 +5,7 @@ import '../styles/fonts.css';
 import '../styles/global.css';
 import BasicInfo from '../components/BasicInfo.astro';
 import Projects from '../components/Projects.astro';
-import TodayInHistory from '../components/TodayInHistory.astro';
+import GuessTheYear from '../components/GuessTheYear.astro';
 import OldWeb from '../components/OldWeb.astro';
 import { profile } from '../data/site';
 ---
@@ -27,14 +27,14 @@ import { profile } from '../data/site';
       <nav class="wrap" aria-label="Sections">
         <a href="#info">Info</a>
         <a href="#projects">Projects</a>
-        <a href="#today">Today in history</a>
+        <a href="#guess">Guess the year</a>
         <a href="#old-web">Old web</a>
       </nav>
     </header>
     <main class="wrap">
       <BasicInfo />
       <Projects />
-      <TodayInHistory />
+      <GuessTheYear />
       <OldWeb />
     </main>
   </body>
