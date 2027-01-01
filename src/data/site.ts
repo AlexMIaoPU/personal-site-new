@@ -1,14 +1,14 @@
 // All the personal text on the page lives here. Everything below is placeholder.
 
 export const profile = {
-  name: 'Your Name',
-  role: 'What you do',
-  location: 'Your City',
-  bio: 'A sentence or two about who you are, what you work on and what you enjoy.',
+  name: 'Alex Miao',
+  role: 'Software & Electrical Engineer',
+  location: 'Sydney, Australia',
+  bio: "Software and electrical engineer in Sydney. I've worked on web platforms in Rust and computer vision in Python, and I'm now building a tool for power system analysis. I also love history, hence the guessing game on this page.",
   links: [
-    { label: 'Email', href: 'mailto:you@example.com' },
-    { label: 'GitHub', href: 'https://github.com/' },
-    { label: 'LinkedIn', href: 'https://www.linkedin.com/' },
+    { label: 'Email', href: 'mailto:aleeeexmiao@gmail.com' },
+    { label: 'GitHub', href: 'https://github.com/AlexMIaoPU/' },
+    { label: 'LinkedIn', href: 'https://linkedin.com/in/alex-y-miao/' },
   ],
 };
 
@@ -21,20 +21,21 @@ export interface Project {
 
 export const projects: Project[] = [
   {
-    title: 'Project one',
-    description: 'What it does and why you made it, in a sentence or two.',
-    tags: ['Tool', 'Language'],
-    href: 'https://example.com/',
+    title: 'Chaos',
+    description: 'Recruitment platform built with an async Rust backend with Postgres.',
+    tags: ['Tool', 'Rust', 'Postgres', 'sqlx'],
+    href: 'https://github.com/devsoc-unsw/chaos/',
   },
   {
-    title: 'Project two',
-    description: 'What it does and why you made it, in a sentence or two.',
-    tags: ['Tool', 'Language'],
-    href: 'https://example.com/',
+    title: 'UNSW Remote labs',
+    description: 'A computer vision application built with self-trained CNN model with the Detectron2 library on PyTorch. It extracts electrical connections\
+    from images of a circuit board, automating the process of translating electrical design to digitised circuit implementation.',
+    tags: ['Tool', 'Deep Learning', 'Computer Vision', 'Python', 'PyTorch'],
+    href: 'https://github.com/AlexMIaoPU/remote-lab/',
   },
   {
-    title: 'Project three',
-    description: 'A project without a link works too.',
-    tags: ['Tool'],
+    title: 'Power Flow Analysis Tool - WIP',
+    description: 'Humm I want to make a power flow analysis tool based off techniques I learnt from Steven Low\'s book ..',
+    tags: ['Power System Analysis', 'Python'],
   },
 ];
