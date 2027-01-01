@@ -4,7 +4,9 @@ export const profile = {
   name: 'Alex Miao',
   role: 'Software & Electrical Engineer',
   location: 'Sydney, Australia',
-  bio: "Software and electrical engineer in Sydney. I've worked on web platforms in Rust and computer vision in Python, and I'm now building a tool for power system analysis. I also love history, hence the guessing game on this page.",
+  bio: "Software and Electrical engineer based in Sydney. I have experience in distributed data integration system mainly in the Domain \
+  of Power Distribution Networks. Previosuly I've worked on web platforms in Rust and computer vision in Python, and I'm now building a tool \
+  for power system analysis. I also love history, hence the guessing game on this page.",
   links: [
     { label: 'Email', href: 'mailto:aleeeexmiao@gmail.com' },
     { label: 'GitHub', href: 'https://github.com/AlexMIaoPU/' },
