@@ -81,7 +81,8 @@ import YearReel from './YearReel.astro';
   const CENTURIES = Math.floor(LATEST_YEAR / 100) + 1;
 
   const century = createReel(find('century'), CENTURIES);
-  const decade = createReel(find('decade'), 100);
+  // Rolling on from 1999 leads to 2000, and back from 2000 to 1999.
+  const decade = createReel(find('decade'), 100, (centuries) => century.step(centuries));
 
   let events: HistoryEvent[] = [];
   let nextEvent: () => HistoryEvent;
@@ -116,7 +117,9 @@ import YearReel from './YearReel.astro';
       picture.src = image.src;
     });
 
-    const caption = createElement('figcaption', `Image: ${hide(image.creator)}, `);
+    // The picture may only be loosely related to the event, so say what it shows.
+    const caption = document.createElement('figcaption');
+    caption.append(createElement('span', hide(image.subject), 'subject'), `Image: ${hide(image.creator)}, `);
     caption.append(image.licenceUrl ? createLink(image.licenceUrl, image.licence) : image.licence);
 
     // The picture's own page often has the year in its name, so it's only linked once the round is over.
@@ -449,6 +452,11 @@ import YearReel from './YearReel.astro';
     font-size: 0.75rem;
     line-height: 1.5;
     overflow-wrap: anywhere;
+  }
+
+  section :global(.subject) {
+    display: block;
+    color: var(--text);
   }
 
   @media (max-width: 48rem) {

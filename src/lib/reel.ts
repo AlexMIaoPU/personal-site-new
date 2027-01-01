@@ -2,6 +2,8 @@ export interface Reel {
   readonly value: number;
   /** Jumps straight to a value. The reel has to be visible. */
   set(value: number): void;
+  /** Rolls on by a number of steps, or back if it's negative. */
+  step(steps: number): void;
 }
 
 const SETTLE_AFTER = 150;
@@ -13,12 +15,14 @@ const twoDigits = (value: number) => String(value).padStart(2, '0');
 /**
  * Turns an element into a reel of two-digit numbers, from 00 to `count - 1`, that rolls round and round.
  * It can be swiped, dragged, scrolled, clicked, stepped with the arrow keys or typed into.
+ * Each time it's rolled past its last number `onLap` gets 1, and past 00 it gets -1. Typing a number doesn't count.
  */
-export function createReel(reel: HTMLElement, count: number): Reel {
+export function createReel(reel: HTMLElement, count: number, onLap?: (laps: number) => void): Reel {
   // The numbers are repeated many times over. Whenever the reel stops, it moves to the same number in the
   // middle copy, so it never reaches an end.
   const copies = 2 * Math.ceil(150 / count) + 1;
-  const middle = Math.floor(copies / 2) * count;
+  const middleLap = Math.floor(copies / 2);
+  const middle = middleLap * count;
   const rows = Array.from({ length: count * copies }, (_, i) => {
     const row = document.createElement('span');
     row.textContent = twoDigits(i % count);
@@ -34,13 +38,20 @@ export function createReel(reel: HTMLElement, count: number): Reel {
 
   /** The row being rolled to, or undefined when the visitor's finger is in charge. */
   let target: number | undefined;
+  /** The copy of the numbers the reel was last seen in. */
+  let lap = middleLap;
   let settling: ReturnType<typeof setTimeout>;
   let drag: { startY: number; startTop: number; lastY: number; lastTime: number; speed: number } | undefined;
 
   const currentRow = () => target ?? selectedRow();
   const value = () => currentRow() % count;
 
+  const lapOf = (row: number) => Math.floor(row / count);
+
   function report() {
+    const laps = lapOf(currentRow()) - lap;
+    lap += laps;
+    if (laps) onLap?.(laps);
     reel.setAttribute('aria-valuenow', String(value()));
     reel.setAttribute('aria-valuetext', twoDigits(value()));
   }
@@ -55,6 +66,7 @@ export function createReel(reel: HTMLElement, count: number): Reel {
     if (laps) {
       reel.scrollTo({ top: reel.scrollTop - laps * rowHeight(), behavior: 'instant' });
       row -= laps;
+      lap -= laps / count;
     }
     target = row;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -67,11 +79,23 @@ export function createReel(reel: HTMLElement, count: number): Reel {
     clearTimeout(settling);
     settling = setTimeout(() => {
       if (drag) return;
-      const row = middle + value();
-      target = undefined;
-      jumpTo(row);
       report();
+      moveTo(value());
     }, SETTLE_AFTER);
+  }
+
+  /** Jumps to a number in the middle copy, which isn't a lap. */
+  function moveTo(next: number) {
+    target = undefined;
+    jumpTo(middle + next);
+    lap = middleLap;
+    report();
+  }
+
+  /** Rolls to a number in the middle copy, which isn't a lap either. */
+  function rollToNumber(next: number) {
+    lap = middleLap;
+    rollTo(middle + next);
   }
 
   reel.addEventListener('scroll', () => {
@@ -140,14 +164,14 @@ export function createReel(reel: HTMLElement, count: number): Reel {
     if (event.key in steps) {
       rollTo(currentRow() + steps[event.key]);
     } else if (event.key === 'Home') {
-      rollTo(middle);
+      rollToNumber(0);
     } else if (event.key === 'End') {
-      rollTo(middle + count - 1);
+      rollToNumber(count - 1);
     } else if (/^\d$/.test(event.key)) {
       const continuing = typed.length === 1 && event.timeStamp - lastTyped < TYPING_GAP;
       typed = continuing && Number(typed + event.key) < count ? typed + event.key : event.key;
       lastTyped = event.timeStamp;
-      rollTo(middle + Number(typed));
+      rollToNumber(Number(typed));
     } else {
       return;
     }
@@ -158,10 +182,9 @@ export function createReel(reel: HTMLElement, count: number): Reel {
     get value() {
       return value();
     },
-    set(next) {
-      target = undefined;
-      jumpTo(middle + next);
-      report();
+    set: moveTo,
+    step(steps) {
+      rollTo(currentRow() + steps);
     },
   };
 }

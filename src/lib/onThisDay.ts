@@ -16,6 +16,7 @@ export interface HistoryEvent {
 
 interface FeedPage {
   titles?: { normalized?: string };
+  description?: string;
   extract?: string;
   content_urls?: { desktop?: { page?: string } };
   thumbnail?: { source: string; width: number; height: number };
@@ -29,6 +30,8 @@ interface FeedEvent {
 
 const FEED = 'https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected';
 const CACHE_KEY = 'guess-the-year';
+/** Raise this when events are put together differently, so copies saved earlier that day aren't used. */
+const CACHE_VERSION = 2;
 
 /**
  * Wikipedia's hand-picked events for the day, from this browser's saved copy if it has one.
@@ -71,7 +74,7 @@ export async function getEvents(date: Date): Promise<HistoryEvent[]> {
 }
 
 /** The event's linked articles, with the most specific to the event first. */
-function bestFirst({ text, pages = [] }: FeedEvent): FeedPage[] {
+function bestFirst({ year, text, pages = [] }: FeedEvent): FeedPage[] {
   // The feed uses non-breaking spaces in names, but not in article titles.
   const plain = text.replace(/\s+/g, ' ');
   // "... the town of Ortona (pictured)" says which subject Wikipedia chose to show.
@@ -79,11 +82,17 @@ function bestFirst({ text, pages = [] }: FeedEvent): FeedPage[] {
   // "World War II: ..." names the backdrop, not the event, so its article is the last resort.
   const backdrop = plain.match(/^([^:]+):/)?.[1];
 
-  const rank = ({ titles }: FeedPage) => {
+  // An article about the event itself tends to have the year in its title, or to be described as
+  // "1776 American Revolutionary War incident" or "January 1945 Nazi air force offensive".
+  const inTitle = new RegExp(`\\b${Math.abs(year)}\\b`);
+  const inDescription = new RegExp(`^(?:\\w+ )?${Math.abs(year)}\\b`);
+
+  const rank = ({ titles, description = '' }: FeedPage) => {
     const title = titles?.normalized ?? '';
     // Titles can end with a note, as in "War in Somalia (2006–2009)".
-    if (title.replace(/ \([^()]*\)$/, '') === backdrop) return 2;
-    return pictured && title.includes(pictured) ? 0 : 1;
+    if (title.replace(/ \([^()]*\)$/, '') === backdrop) return 3;
+    if (pictured && title.includes(pictured)) return 0;
+    return inTitle.test(title) || inDescription.test(description) ? 1 : 2;
   };
   return pages.toSorted((a, b) => rank(a) - rank(b));
 }
@@ -99,14 +108,14 @@ function toCandidate({ thumbnail, titles }: FeedPage): Candidate[] {
 function readCache(day: string): HistoryEvent[] | undefined {
   try {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
-    if (saved?.day === day && Array.isArray(saved.events)) return saved.events;
+    if (saved?.version === CACHE_VERSION && saved.day === day && Array.isArray(saved.events)) return saved.events;
   } catch {}
   return undefined;
 }
 
 function writeCache(day: string, events: HistoryEvent[]): void {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ day, events }));
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ version: CACHE_VERSION, day, events }));
   } catch {}
 }
 
